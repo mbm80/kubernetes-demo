@@ -1,8 +1,11 @@
-param([ValidateRange(1, 65535)][int] $Port = 18080)
+param(
+    [ValidateRange(1, 65535)][int] $Port = 18080,
+    [switch] $Offline
+)
 
 $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent $PSScriptRoot
-$lab = & (Join-Path $project 'scripts/Assert-LabTarget.ps1')
+$lab = & (Join-Path $project 'scripts/Assert-LabTarget.ps1') -Offline:$Offline
 $target = @('--kubeconfig', $lab.Kubeconfig, '--context', $lab.Context)
 $demo = 'observatory-demo'
 

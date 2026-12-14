@@ -6,10 +6,10 @@ $scratch = Join-Path $project '.local'
 $fixture = Join-Path $scratch "preflight-$([guid]::NewGuid()).json"
 
 function Assert-Rejected {
-    param([string] $Path, [string] $MessagePrefix)
+    param([string] $Path, [string] $MessagePrefix, [switch] $Offline)
 
     try {
-        & $preflight -Kubeconfig $Path | Out-Null
+        & $preflight -Kubeconfig $Path -Offline:$Offline | Out-Null
     }
     catch {
         if ($_.Exception.Message.StartsWith($MessagePrefix)) {
@@ -43,6 +43,10 @@ try {
     $config.contexts[0].name = 'kind-cluster-observatory'
     $config | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $fixture -Encoding utf8
     Assert-Rejected -Path $fixture -MessagePrefix "Context 'kind-cluster-observatory' must reference"
+
+    $config.clusters[0].cluster.server = 'https://127.0.0.1:6443'
+    $config | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $fixture -Encoding utf8
+    Assert-Rejected -Path $fixture -MessagePrefix "Expected context 'kind-cluster-observatory-offline';" -Offline
 }
 finally {
     if (Test-Path -LiteralPath $fixture -PathType Leaf) {

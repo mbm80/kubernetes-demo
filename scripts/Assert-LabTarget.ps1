@@ -1,9 +1,18 @@
 param(
-    [string] $Kubeconfig = (Join-Path (Split-Path -Parent $PSScriptRoot) '.local/kubeconfig')
+    [string] $Kubeconfig,
+    [switch] $Offline
 )
 
 $ErrorActionPreference = 'Stop'
 $expectedContext = 'kind-cluster-observatory'
+$filename = 'kubeconfig'
+if ($Offline) {
+    $expectedContext = 'kind-cluster-observatory-offline'
+    $filename = 'kubeconfig-offline'
+}
+if (-not $Kubeconfig) {
+    $Kubeconfig = Join-Path (Split-Path -Parent $PSScriptRoot) ".local/$filename"
+}
 
 if (-not (Test-Path -LiteralPath $Kubeconfig -PathType Leaf)) {
     throw "Lab kubeconfig not found: $Kubeconfig"

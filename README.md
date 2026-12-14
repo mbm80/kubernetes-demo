@@ -6,6 +6,8 @@ Cluster Observatory is a Windows PowerShell lab for learning Kubernetes and prac
 - [M0 workflow baseline and evidence](docs/milestones/000-workflow-baseline.md)
 - [M1 local cluster and evidence](docs/milestones/001-local-cluster.md)
 - [M2 live dashboard and evidence](docs/milestones/002-live-dashboard.md)
+- [M3 Kubernetes demonstrations and evidence](docs/milestones/003-kubernetes-demonstrations.md)
+- [M4 offline rehearsal and evidence](docs/milestones/004-offline-repeatability.md)
 - [Architecture decisions](docs/adr/)
 
 ## Engineering workflow
@@ -23,7 +25,8 @@ Git is the source of truth for specs, decisions, and verification. Obsidian is o
 
 ## Local lab (M1)
 
-Run from the repo root in PowerShell 7. Start Docker Desktop in Linux container
+Run from the repo root in PowerShell 7.2 or newer. From Windows PowerShell
+5.1, enter `pwsh -NoProfile` to open a PowerShell 7 prompt. Start Docker Desktop in Linux container
 mode and confirm `docker --context desktop-linux version` shows a Linux server.
 The lab uses Kubernetes `v1.36.4`. Docker Desktop's `kubectl v1.36.1` was used
 here; any supported client should be within one minor version of the server.
@@ -117,7 +120,7 @@ kubectl --kubeconfig $lab.Kubeconfig --context $lab.Context apply -f .\k8s\dashb
 Run the scenario from one available `v1` replica:
 
 ```powershell
-.\scripts\Invoke-Demo.ps1
+pwsh -NoProfile -File .\scripts\Invoke-Demo.ps1
 ```
 
 Watch the browser during the run, or read the script's output:
@@ -136,3 +139,33 @@ The script finishes at one available `v1` replica and attempts to restore
 that baseline if a step fails. A Pod UID or Deployment revision number need
 not return to its original value. Re-run the scenario without reloading the
 image as long as it remains in kind.
+
+## Offline rehearsal (M4)
+
+First complete the M1–M3 preparation so the pinned node image, the local
+images `cluster-observatory:m2-v1` and `cluster-observatory:demo-v2`, and the
+project's kind executable are already present. The rehearsal builds and pulls
+nothing. Run from the repo root with Docker Desktop running:
+
+```powershell
+pwsh -NoProfile -File .\scripts\New-LabCluster.ps1 -Offline
+pwsh -NoProfile -File .\tests\Test-OfflineLab.ps1
+```
+
+The first command creates `cluster-observatory-offline` with its own
+`.local/kubeconfig-offline`. Once the separate node has booted, it removes
+the default routes and blocks Docker's DNS relay **inside that node's container**.
+The Kubernetes API
+remains reachable via Docker's local bridge and loopback port mapping;
+Windows and the primary lab keep their existing routes. No application Pods
+are created until the offline checks run.
+
+The rehearsal checks the routes, loads the cached images, verifies fresh Ready
+Pods and failed public TCP and DNS requests from both workloads, and opens a
+temporary loopback forward to check the dashboard and rerun M3. It prints
+versions and image IDs and returns a nonzero exit code on failure. On an
+already prepared offline lab, rerun only `Test-OfflineLab.ps1`; it replaces
+the previous Pods so the second run also tests fresh startup. A node restart
+can restore its networking, and the rehearsal will refuse to continue if it
+detects that. Reapply the scoped isolation after a restart with
+`pwsh -NoProfile -File .\scripts\Set-OfflineNodeIsolation.ps1`.
