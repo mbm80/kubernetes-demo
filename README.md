@@ -4,6 +4,7 @@ Cluster Observatory is a Windows PowerShell lab for learning Kubernetes and prac
 
 - [Product spec and acceptance criteria](docs/spec.md)
 - [M0 workflow baseline and evidence](docs/milestones/000-workflow-baseline.md)
+- [M1 local cluster and evidence](docs/milestones/001-local-cluster.md)
 - [Architecture decisions](docs/adr/)
 
 ## Engineering workflow
@@ -19,6 +20,42 @@ Use a capable reasoning model for architecture, RBAC, and infrastructure review.
 
 Git is the source of truth for specs, decisions, and verification. Obsidian is optional for personal learning notes: record a prediction, the actual result, and a link back to the repo. Vault writes outside this project require approval.
 
-## Local lab roadmap
+## Local lab (M1)
 
-The cluster setup begins at M1. Use `.tools/` for approved portable tools and `.local/` for the private kubeconfig, evidence logs, and cache artifacts. Docker startup, downloads, cluster creation, and teardown have separate approval gates. The runtime entry points are added when their milestones are approved.
+Run from the repo root in PowerShell 7. Start Docker Desktop in Linux container
+mode and confirm `docker --context desktop-linux version` shows a Linux server.
+The lab uses Kubernetes `v1.36.4`. Docker Desktop's `kubectl v1.36.1` was used
+here; any supported client should be within one minor version of the server.
+
+### Prepare once (network required)
+
+```powershell
+New-Item -ItemType Directory -Force .tools | Out-Null
+$download = '.tools/kind-v0.33.0.download'
+Invoke-WebRequest 'https://kind.sigs.k8s.io/dl/v0.33.0/kind-windows-amd64' -OutFile $download
+$expected = '4b22adaa135368c5a465d56bbd8e520cbea87272a06ca00b6078e7b81515c9fc'
+if ((Get-FileHash $download -Algorithm SHA256).Hash -ne $expected) {
+    throw 'kind download SHA-256 mismatch.'
+}
+Move-Item $download '.tools/kind-v0.33.0.exe'
+
+docker --context desktop-linux pull kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed
+```
+
+### Start and inspect
+
+```powershell
+.\scripts\New-LabCluster.ps1
+$lab = .\scripts\Assert-LabTarget.ps1
+kubectl --kubeconfig $lab.Kubeconfig --context $lab.Context wait --for=condition=Ready node --all --timeout=120s
+kubectl --kubeconfig $lab.Kubeconfig --context $lab.Context get nodes
+```
+
+If the lab already exists, skip creation and run the inspection commands. kind
+runs the Kubernetes node as a Linux container; the `Ready` status is Kubernetes'
+view of the node, which is separate from Docker reporting the container as
+running. The preflight checks the local kubeconfig without contacting its API.
+Continue to pass both the kubeconfig and context explicitly to lab commands.
+Run `.\tests\Test-LabPreflight.ps1` to exercise the rejection cases without a
+running cluster.
+The dashboard and demo workload are added in later milestones.
