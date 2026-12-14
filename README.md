@@ -96,3 +96,43 @@ python -m unittest discover -s tests -p 'test_*.py'
 The first command exercises refresh failures without a cluster. The second
 compares the live dashboard with `kubectl` and checks RBAC by impersonating
 the observer's ServiceAccount. Stop the forward with Ctrl+C when finished.
+
+## Kubernetes demonstrations (M3)
+
+Keep the dashboard port forward running. Before the first scenario, prepare
+the distinct `v2` image and apply the sample's rolling-update configuration:
+
+```powershell
+docker --context desktop-linux build --pull=false --build-arg DEMO_VERSION=v2 --tag cluster-observatory:demo-v2 .
+pwsh -NoProfile -Command {
+    $env:DOCKER_CONTEXT = 'desktop-linux'
+    $env:KIND_EXPERIMENTAL_PROVIDER = 'docker'
+    .\.tools\kind-v0.33.0.exe load docker-image cluster-observatory:demo-v2 --name cluster-observatory
+    exit $LASTEXITCODE
+}
+$lab = .\scripts\Assert-LabTarget.ps1
+kubectl --kubeconfig $lab.Kubeconfig --context $lab.Context apply -f .\k8s\dashboard\demo.yaml
+```
+
+Run the scenario from one available `v1` replica:
+
+```powershell
+.\scripts\Invoke-Demo.ps1
+```
+
+Watch the browser during the run, or read the script's output:
+
+1. **Scale:** one replica becomes three, then returns to one. The script
+   waits for both Kubernetes and the dashboard to agree.
+2. **Self-heal:** delete the remaining Pod. The Deployment's desired count
+   stays at one while Kubernetes creates a replacement with a new UID.
+3. **Roll forward and back:** change the Pod template once to the `v2` image.
+   The rolling update keeps the old ready Pod while the new one becomes
+   available; the 10-second readiness duration makes the overlap easier to
+   see. Roll back to the recorded `v1` revision. The script checks real
+   response versions through the sample Service from inside the cluster.
+
+The script finishes at one available `v1` replica and attempts to restore
+that baseline if a step fails. A Pod UID or Deployment revision number need
+not return to its original value. Re-run the scenario without reloading the
+image as long as it remains in kind.
