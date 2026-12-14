@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sample
+  namespace: observatory-demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: sample
+  template:
+    metadata:
+      labels:
+        app: sample
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: sample
+          image: cluster-observatory:m2-v1
+          imagePullPolicy: Never
+          command: ["python", "-m", "app.demo"]
+          env:
+            - name: DEMO_VERSION
+              value: v1
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8080
+          resources:
+            requests:
+              cpu: 10m
+              memory: 24Mi
+            limits:
+              memory: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sample
+  namespace: observatory-demo
+spec:
+  selector:
+    app: sample
+  ports:
+    - port: 8080
+      targetPort: 8080

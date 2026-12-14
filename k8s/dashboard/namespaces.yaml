@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: observatory
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: observatory-demo

@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: observatory
+  namespace: observatory
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: observatory
+  template:
+    metadata:
+      labels:
+        app: observatory
+    spec:
+      serviceAccountName: observatory
+      containers:
+        - name: dashboard
+          image: cluster-observatory:m2-v1
+          imagePullPolicy: Never
+          env:
+            - name: DEMO_NAMESPACE
+              value: observatory-demo
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              memory: 96Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: observatory
+  namespace: observatory
+spec:
+  selector:
+    app: observatory
+  ports:
+    - port: 8080
+      targetPort: 8080

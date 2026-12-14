@@ -1,0 +1,7 @@
+FROM python:3.14-slim@sha256:fdf871d39d588d384e803adde1436664fd3edef1edee65e75385d6336ab6f55b
+WORKDIR /srv/observatory
+COPY app/ ./app/
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+USER 10001:10001
+EXPOSE 8080
+CMD ["python", "-m", "app.server"]

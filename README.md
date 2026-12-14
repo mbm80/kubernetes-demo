@@ -5,6 +5,7 @@ Cluster Observatory is a Windows PowerShell lab for learning Kubernetes and prac
 - [Product spec and acceptance criteria](docs/spec.md)
 - [M0 workflow baseline and evidence](docs/milestones/000-workflow-baseline.md)
 - [M1 local cluster and evidence](docs/milestones/001-local-cluster.md)
+- [M2 live dashboard and evidence](docs/milestones/002-live-dashboard.md)
 - [Architecture decisions](docs/adr/)
 
 ## Engineering workflow
@@ -58,4 +59,40 @@ running. The preflight checks the local kubeconfig without contacting its API.
 Continue to pass both the kubeconfig and context explicitly to lab commands.
 Run `.\tests\Test-LabPreflight.ps1` to exercise the rejection cases without a
 running cluster.
-The dashboard and demo workload are added in later milestones.
+
+## Live dashboard (M2)
+
+With the M1 cluster ready, prepare the pinned base image once, build the local
+image, and deploy. The lab loads the built image into kind and the Pods use
+`imagePullPolicy: Never`.
+
+```powershell
+docker --context desktop-linux pull python:3.14-slim@sha256:fdf871d39d588d384e803adde1436664fd3edef1edee65e75385d6336ab6f55b
+docker --context desktop-linux build --pull=false --tag cluster-observatory:m2-v1 .
+.\scripts\Deploy-Dashboard.ps1
+```
+
+In a PowerShell window, forward the dashboard Service:
+
+```powershell
+$lab = .\scripts\Assert-LabTarget.ps1
+kubectl --kubeconfig $lab.Kubeconfig --context $lab.Context -n observatory port-forward service/observatory 18080:8080 --address 127.0.0.1
+```
+
+Open [Cluster Observatory](http://127.0.0.1:18080/) or inspect
+[`/api/snapshot`](http://127.0.0.1:18080/api/snapshot). The separate `sample`
+workload provides real Deployment, ReplicaSet, Pod, and Service rows in
+`observatory-demo`. Readiness of the dashboard process and freshness of
+Kubernetes data are separate: an API failure leaves the dashboard available
+with a stale snapshot or an explicit unavailable status.
+
+With the port forward running, use another terminal to run:
+
+```powershell
+python -m unittest discover -s tests -p 'test_*.py'
+.\tests\Test-Dashboard.ps1
+```
+
+The first command exercises refresh failures without a cluster. The second
+compares the live dashboard with `kubectl` and checks RBAC by impersonating
+the observer's ServiceAccount. Stop the forward with Ctrl+C when finished.
